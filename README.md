@@ -62,7 +62,7 @@ Then open the app and scan the code. `deploy/gjcm-bridge.service` is an example 
 ### Getting the app
 
 - **iPhone (iOS 17+):** [Download on the App Store](https://apps.apple.com/app/id6827397865) ("Gajae Code", free)
-- **Android (8.0+):** not on Google Play yet; build from source.
+- **Android (8.0+):** [Get it on Google Play](https://play.google.com/store/apps/details?id=dev.gajae.gjcmobile) ("Gajae Code", free)
 
 To build it yourself:
 
@@ -91,7 +91,7 @@ Design documents are in Korean: [architecture and protocol](docs/ARCHITECTURE.ko
 ```bash
 cd bridge && bun test && bun x tsc --noEmit -p .            # bridge
 cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug   # Android
-cd ios/Core && swift test                                    # iOS core (macOS or Linux, Swift 6)
+cd ios/Core && swift test                                    # iOS core (Swift 6; CI runs it on macOS, Linux is not verified)
 ```
 
 CI builds the iOS app on macOS. Contributions go through an issue and a pull request against `dev`; see [CONTRIBUTING.md](CONTRIBUTING.md) for the intake and submission gates.

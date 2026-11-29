@@ -6,7 +6,7 @@
 
 ```bash
 bunx gjcm-bridge serve --host 0.0.0.0 --port 7787 --cwd ~/work --gjc "gjc --mode=acp"
-bunx gjcm-bridge pair        # 페어링 QR/URL(gjcm://pair?o=…) 출력
+bunx gjcm-bridge pair        # 페어링 코드(앱에 입력)와 QR/URL(gjcm://pair?o=…) 출력
 bunx gjcm-bridge devices     # 페어링된 기기 목록
 bunx gjcm-bridge revoke <id> # 기기 해제
 ```
@@ -23,7 +23,7 @@ npm 패키지 `gjcm-bridge`이며 [Bun](https://bun.sh)으로만 실행됩니다
 |---|---|
 | gjc 세션 기록 | `~/.gjc/agent/sessions` (gjc 소유, 브리지는 읽기만 함) |
 | 구독 OAuth | `~/.gjc/agent/auth.db` (호스트 밖으로 나가지 않음) |
-| 브리지 상태 | `GJCM_HOME`(기본 `~/.gjc-mobile`): `host.json`, `devices.json`, `pairings.json`, `uploads/` |
+| 브리지 상태 | `GJCM_HOME`(기본 `~/.gjc-mobile`): `host.json`, `devices.json`, `pairings.json`(+ `pairings.lock`), `uploads/` |
 | 폰 | 기기 키·호스트 목록은 iOS 키체인 |
 
 ## RPC
@@ -89,6 +89,7 @@ npm 패키지 `gjcm-bridge`이며 [Bun](https://bun.sh)으로만 실행됩니다
 - BTW 사이드 질문([BTW.ko.md](../docs/BTW.ko.md))은 gjc 0.19.3 이상이 필요합니다. 브리지가 세션 호스트의 `runtime.capabilities`를 보고 로컬 패치 0004의 `turn.btw`가 있으면 그것을, 없으면 공식 `btw.ask`로 보냅니다. 0.19.3의 `btw.ask`는 이전 문답(`exchanges`)을 받아도 무시하므로 브리지가 질문 본문에 붙이고, `btwAskExchangesVersion` 1을 광고하는 호스트(상류 gajae-code#7583 포함 릴리스)에는 `exchanges`로 그대로 넘깁니다. 둘 다 없는 gjc에서는 `host_outdated`로 앱에 전달합니다.
 - 터미널 턴의 ask에 폰에서 답하려면 세션 호스트가 `ask.requests.list`/`ask.answer`(상류 gajae-code#7611)를 지원해야 합니다. 0.19.3 다음 릴리스부터이며, 지원하면 선택형 질문이 권한 카드로 오고 고른 답이 터미널 질문에 들어갑니다. 0.19.3에서는 질문이 읽기 전용으로만 보이고 답은 터미널에서 합니다.
 - `GJC_ACP_SESSION_READINESS_TIMEOUT_MS`(허용 범위 4000–60000ms, 그 밖은 22000으로 되돌아감)는 **공식 gjc(0.19.3과 dev 포함)가 읽지 않습니다.** 로컬 패치 `0002-acp-session-readiness-timeout-env.patch`를 넣은 빌드에서만 적용됩니다. 서비스 예시와 e2e 명령에 남아 있는 값은 그런 빌드를 위한 것이고, 공식 빌드에서는 아무 효과가 없습니다. 공식 빌드에서는 바쁜 호스트의 콜드 재개가 22초에서 실패할 수 있습니다.
+- **gjc 업데이트.** 브리지는 띄운 gjc ACP 실행 파일(`--gjc`의 첫 단어를 PATH에서 찾은 파일)이 디스크에서 바뀌었는지 요청마다 확인합니다. `gjc update`처럼 같은 경로에 새 빌드를 덮어쓰면 다음 요청에서 ACP를 새 빌드로 다시 띄웁니다. 폰 턴이 돌거나 승인을 기다리는 중이면 그것이 끝난 뒤에 띄웁니다. 낡은 빌드의 ACP는 새 빌드의 SDK broker와 부딪혀, 세션 열기가 약 35초 뒤 `-32603`으로 실패하고 다른 터미널 세션의 broker까지 내립니다(#132). `--gjc`가 다른 실행 파일을 `exec`하는 래퍼 스크립트라면 래퍼가 바뀌지 않는 한 알아채지 못하므로, 빌드를 바꾸는 쪽이 브리지에 `SIGHUP`을 보냅니다(같은 재시작을 바로 요청).
 
 ## 외부망에서 접속하기
 
@@ -98,7 +99,9 @@ npm 패키지 `gjcm-bridge`이며 [Bun](https://bun.sh)으로만 실행됩니다
 2. **WSS 리버스 프록시.** 도메인과 TLS 인증서가 있으면 Caddy·nginx 같은 프록시가 `wss://<도메인>/ws`를 받아 `ws://127.0.0.1:7787/ws`로 넘기고, 브리지는 `--host 127.0.0.1`로 띄웁니다. 프록시에서 WebSocket Upgrade를 허용하고 연결 수·속도 제한을 겁니다. TLS는 E2EE를 대체하지 않고 전송 계층과 접속 메타데이터를 더 보호합니다.
 3. **공유기 포트포워딩(DDNS).** 권장하지 않습니다. 써야 한다면 브리지 포트 하나만 그 PC로 넘기고, 브리지 앞에 연결 제한이 없다는 점(인증 전 접속은 15초 핸드셰이크 타임아웃만 있음)을 감안합니다.
 
-페어링 QR에는 주소를 여러 개 넣을 수 있고 앱은 연결되는 주소를 씁니다: `gjcm-bridge pair --endpoint wss://<도메인>/ws --endpoint ws://<LAN IP>:7787/ws`. 외부에 연 브리지에서는 `pair --reusable`과 `serve --demo-endpoint`를 쓰지 않습니다(둘 다 여러 기기가 같은 코드로 페어링하는 심사용 데모 기능입니다). 페어링 코드는 기본 10분 동안 한 번만 쓸 수 있고, 잃어버린 기기는 `gjcm-bridge revoke <이름>`으로 끊습니다.
+페어링 QR에는 주소를 여러 개 넣을 수 있고 앱은 연결되는 주소를 씁니다: `gjcm-bridge pair --endpoint wss://<도메인>/ws --endpoint ws://<LAN IP>:7787/ws`. 외부에 연 브리지에서는 `pair --reusable`과 `serve --demo-endpoint`를 쓰지 않습니다(둘 다 여러 기기가 같은 코드로 페어링하는 심사용 데모 기능입니다). 페어링 코드와 QR은 기본 15분 동안 한 번만 쓸 수 있고(둘 중 하나로 페어링하면 둘 다 소멸), 코드는 5번 틀리면 폐기됩니다. 인터넷에 연 브리지에서는 누구나 틀린 코드를 보내 이 5번을 써 버릴 수 있습니다(코드를 맞힐 수는 없음). 그럴 때는 `pair`를 다시 실행하거나 QR로 페어링합니다. 잃어버린 기기는 `gjcm-bridge revoke <이름>`으로 끊습니다.
+
+페어링 코드는 Tailscale 주소(없으면 사설 LAN 주소)를 담습니다. 폰이 Tailscale에 없고 같은 Wi-Fi에 있으면 `gjcm-bridge pair --code-lan`으로 LAN 주소를 담은 코드를 만듭니다. wss·도메인 주소처럼 코드에 담을 수 없는 주소만 있으면 `pair`는 이유를 알리고 QR만 보여 줍니다. 프로토콜은 `docs/ARCHITECTURE.ko.md` 2.1절에 있습니다.
 
 ## 문제 해결
 
