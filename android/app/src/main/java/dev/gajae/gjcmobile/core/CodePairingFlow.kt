@@ -3,12 +3,12 @@ package dev.gajae.gjcmobile.core
 import kotlinx.coroutines.CancellationException
 import java.net.URI
 
-const val CODE_OFFER_LOST = "연결할 코드 정보가 없습니다. 코드를 다시 입력하세요."
+val CODE_OFFER_LOST: String get() = tr("연결할 코드 정보가 없습니다. 코드를 다시 입력하세요.", "The pairing code details are gone. Enter the code again.")
 
-const val STAGE_CONNECTING = "연결 중"
+val STAGE_CONNECTING: String get() = tr("연결 중", "Connecting")
 
 /** The progress line once the bridge answered: `left` is the attempts it still allows (null when not sent). */
-fun confirmingStage(left: Int?): String = "확인 중" + (left?.let { " · 남은 시도 ${it}회" } ?: "")
+fun confirmingStage(left: Int?): String = tr("확인 중", "Verifying") + (left?.let { tr(" · 남은 시도 ${it}회", " · ${it} attempts left") } ?: "")
 
 /** What a device-code pairing needs next from the user. */
 sealed class CodePairingOutcome {

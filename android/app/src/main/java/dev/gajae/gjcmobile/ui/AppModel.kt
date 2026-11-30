@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.gajae.gjcmobile.BuildConfig
+import dev.gajae.gjcmobile.core.AppLanguage
+import dev.gajae.gjcmobile.core.L10n
 import dev.gajae.gjcmobile.core.B64Url
 import dev.gajae.gjcmobile.core.BridgeClient
 import dev.gajae.gjcmobile.core.BridgeException
@@ -35,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+import dev.gajae.gjcmobile.core.tr
 
 class AppModel(application: Application) : AndroidViewModel(application) {
     private val store = SecureStore(application)
@@ -58,6 +61,25 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     init {
         hosts.forEach { connections[it.hostId] = makeConnection(it) }
         widget.sync(hosts)
+    }
+
+    /** The language the screens are drawn in; the root composable is keyed on it, so a change redraws every screen. */
+    var language by mutableStateOf(L10n.language); private set
+    /** The explicit language choice, or null when the app follows the system language. */
+    var languageChoice by mutableStateOf(LanguageSetting.choice(application)); private set
+
+    fun chooseLanguage(choice: AppLanguage?) {
+        LanguageSetting.save(getApplication(), choice)
+        languageChoice = choice
+        syncLanguage()
+    }
+
+    /** Follows [L10n.language] after a choice or a device language change: screens, notification channels and widgets. */
+    fun syncLanguage() {
+        if (language == L10n.language) return
+        language = L10n.language
+        notifier.registerChannels()
+        widget.redraw()
     }
 
     fun toggleThinking() {
@@ -250,12 +272,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
 fun Throwable.userMessage(): String = message ?: toString()
 
-const val KEY_CHANGED_REFUSED = "이미 등록된 호스트의 키가 바뀌어 연결하지 않았습니다."
+val KEY_CHANGED_REFUSED: String get() = tr("이미 등록된 호스트의 키가 바뀌어 연결하지 않았습니다.", "Did not connect: the key of an already paired host changed.")
 
 fun pairingParseMessage(e: PairingOffer.ParseException): String = when (e.error) {
-    PairingOffer.ParseError.EXPIRED -> "QR 코드가 만료됐습니다. 호스트에서 다시 `gjcm-bridge pair`를 실행하세요."
-    PairingOffer.ParseError.UNSUPPORTED_VERSION -> "이 앱보다 새 버전의 브리지입니다. 앱을 업데이트하세요."
-    else -> "가재코드 페어링 QR이 아닙니다."
+    PairingOffer.ParseError.EXPIRED -> tr("QR 코드가 만료됐습니다. 호스트에서 다시 `gjcm-bridge pair`를 실행하세요.", "The QR code expired. Run `gjcm-bridge pair` on the host again.")
+    PairingOffer.ParseError.UNSUPPORTED_VERSION -> tr("이 앱보다 새 버전의 브리지입니다. 앱을 업데이트하세요.", "The bridge is newer than this app. Update the app.")
+    else -> tr("가재코드 페어링 QR이 아닙니다.", "This is not a Gajae Code pairing QR code.")
 }
 
-const val DEMO_FAILURE = "데모 호스트에 연결하지 못했습니다. 잠시 후 다시 시도하세요."
+val DEMO_FAILURE: String get() = tr("데모 호스트에 연결하지 못했습니다. 잠시 후 다시 시도하세요.", "Could not connect to the demo host. Try again in a moment.")

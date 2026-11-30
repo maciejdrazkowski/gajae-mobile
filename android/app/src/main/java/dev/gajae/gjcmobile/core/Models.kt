@@ -114,8 +114,10 @@ data class ConfigOption(
 }
 
 /** gjc's ACP config option ids/categories (`model`, `thinking`/`thought_level`, `mode`). */
-enum class ConfigTarget(val label: String) {
-    MODEL("모델"), THINKING("추론 강도"), MODE("모드");
+enum class ConfigTarget(private val ko: String, private val en: String) {
+    MODEL("모델", "Model"), THINKING("추론 강도", "Reasoning effort"), MODE("모드", "Mode");
+
+    val label: String get() = tr(ko, en)
 
     fun matches(option: ConfigOption): Boolean = when (this) {
         MODEL -> option.id == "model" || option.category == "model"
@@ -136,7 +138,7 @@ data class PermissionRequest(
     val toolCall: JsonElement,
     val options: List<PermissionOption>,
 ) {
-    val title: String get() = toolCall["title"].str ?: toolCall["toolName"].str ?: "도구 실행"
+    val title: String get() = toolCall["title"].str ?: toolCall["toolName"].str ?: tr("도구 실행", "Run tool")
     val detail: String?
         get() = toolCall["rawInput"]["command"].str ?: toolCall["rawInput"]?.prettyText
 
@@ -185,13 +187,15 @@ data class OpenSnapshot(
 }
 
 /** gjc's per-session policy for guarded tools (bash, eval, delete, move), switched from the session menu. */
-enum class PermissionMode(val wire: String, val label: String) {
+enum class PermissionMode(val wire: String, private val ko: String, private val en: String) {
     /** Ask on the phone before each guarded tool call (the ACP default). */
-    Prompt("prompt", "매번 묻기"),
+    Prompt("prompt", "매번 묻기", "Ask every time"),
     /** Run guarded tools without asking. */
-    Allow("allow", "자동 허용"),
+    Allow("allow", "자동 허용", "Allow automatically"),
     /** Reject guarded tools without asking. */
-    Deny("deny", "모두 거부");
+    Deny("deny", "모두 거부", "Deny all");
+
+    val label: String get() = tr(ko, en)
 
     /** The mode a tap on the menu item switches to: prompt → allow → deny → prompt. */
     val next: PermissionMode get() = entries[(ordinal + 1) % entries.size]

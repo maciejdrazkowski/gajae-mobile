@@ -20,9 +20,9 @@ data class BtwConversation(val exchanges: List<Exchange> = emptyList()) {
     }
 
     sealed class Rejection(val message: String) {
-        data object Empty : Rejection("질문을 입력하세요.")
-        data object Busy : Rejection("앞 질문의 답을 기다리는 중입니다.")
-        data class TooLong(val maxBytes: Int) : Rejection("질문은 ${maxBytes / 1024}KB까지 보낼 수 있습니다.")
+        data object Empty : Rejection(tr("질문을 입력하세요.", "Type a question."))
+        data object Busy : Rejection(tr("앞 질문의 답을 기다리는 중입니다.", "Still waiting for the answer to the previous question."))
+        data class TooLong(val maxBytes: Int) : Rejection(tr("질문은 ${maxBytes / 1024}KB까지 보낼 수 있습니다.", "A question can be at most ${maxBytes / 1024}KB."))
     }
 
     sealed class Asked {
@@ -52,7 +52,7 @@ data class BtwConversation(val exchanges: List<Exchange> = emptyList()) {
     /** Completes the pending question with the `turn.btw` result (`{ replyText }`). */
     fun finish(result: JsonElement): BtwConversation {
         val reply = result["replyText"].str?.trim().orEmpty()
-        return if (reply.isEmpty()) fail("빈 답변을 받았습니다.") else resolve { it.copy(answer = reply) }
+        return if (reply.isEmpty()) fail(tr("빈 답변을 받았습니다.", "Received an empty answer.")) else resolve { it.copy(answer = reply) }
     }
 
     fun fail(message: String): BtwConversation = resolve { it.copy(error = message) }
@@ -65,8 +65,8 @@ data class BtwConversation(val exchanges: List<Exchange> = emptyList()) {
     /** Draft for the forked session: the side chat so far, for the user to edit and send there. */
     val forkDraft: String
         get() {
-            val body = exchanges.mapNotNull { e -> e.answer?.let { "질문: ${e.question}\n답변: $it" } }.joinToString("\n\n")
-            return "방금 /btw 사이드 대화에서 이어서 진행합니다.\n\n$body\n\n"
+            val body = exchanges.mapNotNull { e -> e.answer?.let { tr("질문: ${e.question}\n답변: $it", "Question: ${e.question}\nAnswer: $it") } }.joinToString("\n\n")
+            return tr("방금 /btw 사이드 대화에서 이어서 진행합니다.\n\n$body\n\n", "Continuing from the /btw side conversation just now.\n\n$body\n\n")
         }
 
     companion object {

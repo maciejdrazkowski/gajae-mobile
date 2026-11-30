@@ -63,6 +63,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import dev.gajae.gjcmobile.core.tr
 
 @Composable
 fun RootScreen(model: AppModel) {
@@ -104,10 +105,11 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
     LazyColumn(Modifier.fillMaxHeight().background(Palette.ink).padding(horizontal = 12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text("가재코드", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "사이드바 닫기") }
+                Text(tr("가재코드", "Gajae Code"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                LanguageMenu(model)
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tr("사이드바 닫기", "Close sidebar")) }
             }
-            SectionHeader("호스트")
+            SectionHeader(tr("호스트", "Hosts"))
         }
         items(model.hosts, key = { it.hostId }) { host ->
             val hostConnection = model.connection(host)
@@ -121,33 +123,33 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
             ) {
                 HostRow(hostConnection, Modifier.weight(1f))
                 if (hostConnection.permissions.isNotEmpty()) {
-                    Icon(Icons.Filled.Warning, contentDescription = "승인 대기 ${hostConnection.permissions.size}건", tint = Palette.strawGold)
+                    Icon(Icons.Filled.Warning, contentDescription = tr("승인 대기 ${hostConnection.permissions.size}건", "${hostConnection.permissions.size} approvals waiting"), tint = Palette.strawGold)
                 }
-                if (selected) Icon(Icons.Filled.Check, contentDescription = "선택됨", tint = Palette.gajaeRed)
-                IconButton(onClick = { pendingForget = host }) { Icon(Icons.Filled.Delete, contentDescription = "호스트 삭제", tint = Palette.muted) }
+                if (selected) Icon(Icons.Filled.Check, contentDescription = tr("선택됨", "Selected"), tint = Palette.gajaeRed)
+                IconButton(onClick = { pendingForget = host }) { Icon(Icons.Filled.Delete, contentDescription = tr("호스트 삭제", "Remove host"), tint = Palette.muted) }
             }
             Spacer(Modifier.size(6.dp))
         }
         item {
             TextButton(onClick = { model.openPairing(); onClose() }) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = Palette.strawGold)
-                Text(" 호스트 추가", color = Palette.strawGold)
+                Text(tr(" 호스트 추가", " Add host"), color = Palette.strawGold)
             }
             HorizontalDivider(color = Palette.shellLine, modifier = Modifier.padding(vertical = 8.dp))
             TextButton(onClick = { connection.startNewChat(connection.activeChat?.cwd); onClose() }) {
                 Icon(Icons.Filled.Create, contentDescription = null, tint = Palette.cream)
-                Text(" 새 채팅", color = Palette.cream)
+                Text(tr(" 새 채팅", " New chat"), color = Palette.cream)
             }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("세션 검색 · 제목·ID·디렉터리") },
+                placeholder = { Text(tr("세션 검색 · 제목·ID·디렉터리", "Search sessions · title, ID, directory")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             )
         }
         if (connection.permissions.isNotEmpty()) {
-            item { SectionHeader("승인 대기") }
+            item { SectionHeader(tr("승인 대기", "Waiting for approval")) }
             items(connection.permissions, key = { "p" + it.requestId }) { request ->
                 TextButton(onClick = {
                     connection.sessions.firstOrNull { it.sessionId == request.sessionId }?.let { connection.activeChat = connection.chat(it); onClose() }
@@ -155,7 +157,7 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
             }
         }
         item {
-            SectionHeader(if (connection.searchQuery.isEmpty()) "${connection.host.name} · 최근 세션" else "'${connection.searchQuery}' 검색 결과")
+            SectionHeader(if (connection.searchQuery.isEmpty()) tr("${connection.host.name} · 최근 세션", "${connection.host.name} · recent sessions") else tr("'${connection.searchQuery}' 검색 결과", "Results for '${connection.searchQuery}'"))
         }
         items(connection.sessions, key = { it.sessionId }) { session ->
             Box {
@@ -170,10 +172,10 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
                         .padding(12.dp),
                 )
                 DropdownMenu(expanded = menuFor == session.sessionId, onDismissRequest = { menuFor = null }) {
-                    DropdownMenuItem(text = { Text("세션 ID 복사") }, onClick = { clipboard.setText(AnnotatedString(session.sessionId)); menuFor = null })
-                    DropdownMenuItem(text = { Text("디렉터리 복사") }, onClick = { clipboard.setText(AnnotatedString(session.cwd)); menuFor = null })
+                    DropdownMenuItem(text = { Text(tr("세션 ID 복사", "Copy session ID")) }, onClick = { clipboard.setText(AnnotatedString(session.sessionId)); menuFor = null })
+                    DropdownMenuItem(text = { Text(tr("디렉터리 복사", "Copy directory")) }, onClick = { clipboard.setText(AnnotatedString(session.cwd)); menuFor = null })
                     DropdownMenuItem(
-                        text = { Text("삭제", color = Palette.gajaeRed) },
+                        text = { Text(tr("삭제", "Delete"), color = Palette.gajaeRed) },
                         enabled = session.running != true,
                         onClick = { pendingDelete = session; menuFor = null },
                     )
@@ -190,7 +192,7 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.gajaeRed, modifier = Modifier.padding(vertical = 8.dp))
             }
             if (connection.nextCursor == null && connection.sessions.isNotEmpty()) {
-                Text("세션 ${connection.sessions.size}개 · 호스트 ~/.gjc/agent/sessions", style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(vertical = 8.dp))
+                Text(tr("세션 ${connection.sessions.size}개 · 호스트 ~/.gjc/agent/sessions", "${connection.sessions.size} sessions · host ~/.gjc/agent/sessions"), style = MaterialTheme.typography.labelSmall, color = Palette.muted, modifier = Modifier.padding(vertical = 8.dp))
             }
         }
     }
@@ -198,32 +200,32 @@ private fun Sidebar(model: AppModel, connection: HostConnection, onClose: () -> 
     pendingDelete?.let { session ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("이 세션을 삭제할까요?") },
-            text = { Text("${session.title ?: session.sessionId}\n호스트의 gjc 세션 기록이 지워집니다.") },
+            title = { Text(tr("이 세션을 삭제할까요?", "Delete this session?")) },
+            text = { Text(tr("${session.title ?: session.sessionId}\n호스트의 gjc 세션 기록이 지워집니다.", "${session.title ?: session.sessionId}\nThe gjc session history on the host is deleted.")) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch { runCatching { connection.delete(session.sessionId) }.onFailure { error = it.userMessage() } }
-                }) { Text("삭제", color = Palette.gajaeRed) }
+                }) { Text(tr("삭제", "Delete"), color = Palette.gajaeRed) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("취소") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("취소", "Cancel")) } },
         )
     }
     pendingForget?.let { host ->
         AlertDialog(
             onDismissRequest = { pendingForget = null },
-            title = { Text("이 호스트를 삭제할까요?") },
-            text = { Text("${host.name}\n이 기기의 페어링만 지워집니다. 다시 쓰려면 QR로 다시 페어링하세요.") },
-            confirmButton = { TextButton(onClick = { pendingForget = null; model.forget(host) }) { Text("삭제", color = Palette.gajaeRed) } },
-            dismissButton = { TextButton(onClick = { pendingForget = null }) { Text("취소") } },
+            title = { Text(tr("이 호스트를 삭제할까요?", "Remove this host?")) },
+            text = { Text(tr("${host.name}\n이 기기의 페어링만 지워집니다. 다시 쓰려면 QR로 다시 페어링하세요.", "${host.name}\nOnly this device's pairing is removed. To use it again, pair again with the QR code.")) },
+            confirmButton = { TextButton(onClick = { pendingForget = null; model.forget(host) }) { Text(tr("삭제", "Delete"), color = Palette.gajaeRed) } },
+            dismissButton = { TextButton(onClick = { pendingForget = null }) { Text(tr("취소", "Cancel")) } },
         )
     }
     error?.let {
         AlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("오류") },
+            title = { Text(tr("오류", "Error")) },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("확인") } },
+            confirmButton = { TextButton(onClick = { error = null }) { Text(tr("확인", "OK")) } },
         )
     }
 }
@@ -236,9 +238,9 @@ private fun SectionHeader(text: String) {
 @Composable
 fun HostRow(connection: HostConnection, modifier: Modifier = Modifier) {
     val (color, label) = when (val s = connection.status) {
-        HostConnection.Status.Connected -> Palette.visorGreen to "연결됨"
-        HostConnection.Status.Connecting -> Palette.strawGold to "연결 중…"
-        HostConnection.Status.Idle -> Palette.muted to "대기"
+        HostConnection.Status.Connected -> Palette.visorGreen to tr("연결됨", "Connected")
+        HostConnection.Status.Connecting -> Palette.strawGold to tr("연결 중…", "Connecting…")
+        HostConnection.Status.Idle -> Palette.muted to tr("대기", "Idle")
         is HostConnection.Status.Failed -> Palette.gajaeRed to s.reason
     }
     Column(modifier) {
@@ -259,10 +261,10 @@ fun displayPath(path: String): String {
 fun sessionAge(date: Instant, now: Instant = Instant.now()): String {
     val minutes = Duration.between(date, now).toMinutes()
     return when {
-        minutes < 1 -> "방금"
-        minutes < 60 -> "${minutes}분 전"
-        minutes < 60 * 24 -> "${minutes / 60}시간 전"
-        minutes < 60 * 24 * 30 -> "${minutes / (60 * 24)}일 전"
+        minutes < 1 -> tr("방금", "just now")
+        minutes < 60 -> tr("${minutes}분 전", "${minutes}m ago")
+        minutes < 60 * 24 -> tr("${minutes / 60}시간 전", "${minutes / 60}h ago")
+        minutes < 60 * 24 * 30 -> tr("${minutes / (60 * 24)}일 전", "${minutes / (60 * 24)}d ago")
         else -> DateTimeFormatter.ofPattern("yyyy. M. d.").withZone(ZoneId.systemDefault()).format(date)
     }
 }
@@ -277,7 +279,7 @@ fun SessionRow(session: SessionSummary, modifier: Modifier = Modifier) {
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(session.title ?: "제목 없음", color = Palette.cream, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(session.title ?: tr("제목 없음", "Untitled"), color = Palette.cream, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (session.running == true) {
                     val rate = session.tokensPerSecond?.takeIf { it > 0 }

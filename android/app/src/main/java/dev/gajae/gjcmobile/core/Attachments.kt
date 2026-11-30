@@ -86,19 +86,19 @@ object AttachmentLimits {
     }
 }
 
-class AttachmentTooLarge(name: String, limit: Int) : Exception("$name: ${limit / 1024 / 1024}MB를 넘어 보낼 수 없습니다.")
+class AttachmentTooLarge(name: String, limit: Int) : Exception(tr("$name: ${limit / 1024 / 1024}MB를 넘어 보낼 수 없습니다.", "$name: larger than ${limit / 1024 / 1024}MB, cannot be sent."))
 
 class InlineImagesTooLarge(val bytes: Int, val limit: Int) :
-    Exception("사진이 모두 합쳐 ${bytes / 1000}KB라 한 번에 보낼 수 있는 ${limit / 1000}KB를 넘습니다. 사진 수를 줄이세요.")
+    Exception(tr("사진이 모두 합쳐 ${bytes / 1000}KB라 한 번에 보낼 수 있는 ${limit / 1000}KB를 넘습니다. 사진 수를 줄이세요.", "The photos add up to ${bytes / 1000}KB, more than the ${limit / 1000}KB that fits in one message. Send fewer photos."))
 
 /** The text leaves too little of gjc's prompt limit for the photos sent with it. */
-class TextCrowdsOutPhotos : Exception("글이 길어 사진을 함께 보낼 수 없습니다. 글을 줄이거나 사진을 따로 보내세요.")
+class TextCrowdsOutPhotos : Exception(tr("글이 길어 사진을 함께 보낼 수 없습니다. 글을 줄이거나 사진을 따로 보내세요.", "The text is too long to send photos with it. Shorten the text or send the photos separately."))
 
 /** More photos than fit one prompt at a readable size, whatever the text. */
-class TooManyPhotos : Exception("사진이 많아 한 번에 보낼 수 없습니다. 사진 수를 줄이세요.")
+class TooManyPhotos : Exception(tr("사진이 많아 한 번에 보낼 수 없습니다. 사진 수를 줄이세요.", "Too many photos to send at once. Send fewer photos."))
 
 /** A photo that could not be decoded, or not re-encoded small enough even at the smallest edge. */
-class PhotoCannotShrink(name: String) : Exception("$name: 한 번에 보낼 수 있는 크기로 줄이지 못했습니다. 사진 수를 줄이세요.")
+class PhotoCannotShrink(name: String) : Exception(tr("$name: 한 번에 보낼 수 있는 크기로 줄이지 못했습니다. 사진 수를 줄이세요.", "$name: could not shrink it to a size that fits in one message. Send fewer photos."))
 
 /** A file the user picked in the composer, before it is sent. Images are already downscaled by the app. */
 class PendingAttachment(
