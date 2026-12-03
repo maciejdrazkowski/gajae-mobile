@@ -376,6 +376,30 @@ async function handle(msg: any) {
 				update(sid, { sessionUpdate: "session_info_update", _meta: { gjcPhase: "idle", running: false } });
 				return;
 			}
+			if (texts.join(" ").startsWith("compacting")) {
+				// Like gjc 0.22.3 in a session a terminal hosts while that host compacts (measured 2026-12-03): the echo comes,
+				// the prompt is refused after 5s (50ms here) and never reaches the session file.
+				for (const block of params.prompt) update(sid, { sessionUpdate: "user_message_chunk", content: block });
+				await Bun.sleep(50);
+				return write({
+					jsonrpc: "2.0",
+					id,
+					error: { code: -32603, message: "Internal error: Cannot submit work while compact is in progress.", data: { code: "busy", details: "Cannot submit work while compact is in progress." } },
+				});
+			}
+			if (texts.join(" ").startsWith("behind") || texts.join(" ").startsWith("died")) {
+				// Like gjc 0.22.3 when the prior run does not end within its 30s wait (measured 2026-12-03, a phone prompt
+				// sent as the terminal's session compacted): the echo comes, then "Prompt submission failed.". "died" stands
+				// for a turn that failed the same way after the agent had started answering.
+				for (const block of params.prompt) update(sid, { sessionUpdate: "user_message_chunk", content: block });
+				if (texts.join(" ").startsWith("died")) update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "시작" } });
+				await Bun.sleep(50);
+				return write({
+					jsonrpc: "2.0",
+					id,
+					error: { code: -32603, message: "Internal error: Prompt submission failed.", data: { code: "prompt_failed", details: "Prompt submission failed." } },
+				});
+			}
 			if (texts.join(" ").startsWith("preflight")) {
 				// Like gjc 0.19.3/0.20.0 in a session a terminal hosts, stopped before the prompt ran (measured 2026-11-08): the
 				// echo comes, the transcript never gets the message, and session/prompt fails instead of settling as cancelled.
