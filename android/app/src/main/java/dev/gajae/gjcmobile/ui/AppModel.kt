@@ -272,12 +272,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
 fun Throwable.userMessage(): String = message ?: toString()
 
-val KEY_CHANGED_REFUSED: String get() = tr("이미 등록된 호스트의 키가 바뀌어 연결하지 않았습니다.", "Did not connect: the key of an already paired host changed.")
+val KEY_CHANGED_REFUSED: String get() = tr("이미 등록된 호스트의 키가 바뀌어 연결하지 않았습니다.", "Did not connect: the key of an already paired host changed.", "未连接：已配对主机的密钥发生了变化。")
 
 fun pairingParseMessage(e: PairingOffer.ParseException): String = when (e.error) {
-    PairingOffer.ParseError.EXPIRED -> tr("QR 코드가 만료됐습니다. 호스트에서 다시 `gjcm-bridge pair`를 실행하세요.", "The QR code expired. Run `gjcm-bridge pair` on the host again.")
-    PairingOffer.ParseError.UNSUPPORTED_VERSION -> tr("이 앱보다 새 버전의 브리지입니다. 앱을 업데이트하세요.", "The bridge is newer than this app. Update the app.")
-    else -> tr("가재코드 페어링 QR이 아닙니다.", "This is not a Gajae Code pairing QR code.")
+    PairingOffer.ParseError.EXPIRED -> tr("QR 코드가 만료됐습니다. 호스트에서 다시 `gjcm-bridge pair`를 실행하세요.", "The QR code expired. Run `gjcm-bridge pair` on the host again.", "二维码已过期。请在主机上重新运行 `gjcm-bridge pair`。")
+    PairingOffer.ParseError.UNSUPPORTED_VERSION -> tr("이 앱보다 새 버전의 브리지입니다. 앱을 업데이트하세요.", "The bridge is newer than this app. Update the app.", "桥接器版本比本应用新。请更新应用。")
+    else -> tr("가재코드 페어링 QR이 아닙니다.", "This is not a Gajae Code pairing QR code.", "这不是 Gajae Code 配对二维码。")
 }
 
-val DEMO_FAILURE: String get() = tr("데모 호스트에 연결하지 못했습니다. 잠시 후 다시 시도하세요.", "Could not connect to the demo host. Try again in a moment.")
+val DEMO_FAILURE: String get() = tr("데모 호스트에 연결하지 못했습니다. 잠시 후 다시 시도하세요.", "Could not connect to the demo host. Try again in a moment.", "无法连接到演示主机。请稍后重试。")

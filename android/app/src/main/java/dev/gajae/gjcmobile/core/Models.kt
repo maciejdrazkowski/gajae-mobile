@@ -114,10 +114,10 @@ data class ConfigOption(
 }
 
 /** gjc's ACP config option ids/categories (`model`, `thinking`/`thought_level`, `mode`). */
-enum class ConfigTarget(private val ko: String, private val en: String) {
-    MODEL("모델", "Model"), THINKING("추론 강도", "Reasoning effort"), MODE("모드", "Mode");
+enum class ConfigTarget(private val ko: String, private val en: String, private val zh: String) {
+    MODEL("모델", "Model", "模型"), THINKING("추론 강도", "Reasoning effort", "推理强度"), MODE("모드", "Mode", "模式");
 
-    val label: String get() = tr(ko, en)
+    val label: String get() = tr(ko, en, zh)
 
     fun matches(option: ConfigOption): Boolean = when (this) {
         MODEL -> option.id == "model" || option.category == "model"
@@ -138,7 +138,7 @@ data class PermissionRequest(
     val toolCall: JsonElement,
     val options: List<PermissionOption>,
 ) {
-    val title: String get() = toolCall["title"].str ?: toolCall["toolName"].str ?: tr("도구 실행", "Run tool")
+    val title: String get() = toolCall["title"].str ?: toolCall["toolName"].str ?: tr("도구 실행", "Run tool", "运行工具")
     val detail: String?
         get() = toolCall["rawInput"]["command"].str ?: toolCall["rawInput"]?.prettyText
 
@@ -187,15 +187,15 @@ data class OpenSnapshot(
 }
 
 /** gjc's per-session policy for guarded tools (bash, eval, delete, move), switched from the session menu. */
-enum class PermissionMode(val wire: String, private val ko: String, private val en: String) {
+enum class PermissionMode(val wire: String, private val ko: String, private val en: String, private val zh: String) {
     /** Ask on the phone before each guarded tool call (the ACP default). */
-    Prompt("prompt", "매번 묻기", "Ask every time"),
+    Prompt("prompt", "매번 묻기", "Ask every time", "每次询问"),
     /** Run guarded tools without asking. */
-    Allow("allow", "자동 허용", "Allow automatically"),
+    Allow("allow", "자동 허용", "Allow automatically", "自动允许"),
     /** Reject guarded tools without asking. */
-    Deny("deny", "모두 거부", "Deny all");
+    Deny("deny", "모두 거부", "Deny all", "全部拒绝");
 
-    val label: String get() = tr(ko, en)
+    val label: String get() = tr(ko, en, zh)
 
     /** The mode a tap on the menu item switches to: prompt → allow → deny → prompt. */
     val next: PermissionMode get() = entries[(ordinal + 1) % entries.size]

@@ -205,7 +205,7 @@ class HostConnection(
 
     private fun sessionLabel(sessionId: String): String {
         chats[sessionId]?.let { return it.title }
-        val summary = sessions.firstOrNull { it.sessionId == sessionId } ?: return tr("세션", "Session")
+        val summary = sessions.firstOrNull { it.sessionId == sessionId } ?: return tr("세션", "Session", "会话")
         return summary.title?.takeIf { it.isNotEmpty() } ?: summary.cwd.substringAfterLast('/')
     }
 
@@ -302,7 +302,7 @@ class HostConnection(
     suspend fun fork(sessionId: String, title: String?): ChatModel {
         val client = connectedClient ?: throw BridgeException.Disconnected()
         val snapshot = client.forkSession(sessionId)
-        val chat = ChatModel(snapshot.sessionId, snapshot.cwd, title?.let { tr("$it (포크)", "$it (fork)") }, this, scope)
+        val chat = ChatModel(snapshot.sessionId, snapshot.cwd, title?.let { tr("$it (포크)", "$it (fork)", "$it（分叉）") }, this, scope)
         chat.apply(snapshot)
         chats[snapshot.sessionId] = chat
         sessions = listOf(SessionSummary(snapshot.sessionId, snapshot.cwd, chat.title, Instant.now().toString(), false)) + sessions

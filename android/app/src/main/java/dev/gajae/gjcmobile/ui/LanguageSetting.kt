@@ -2,6 +2,7 @@ package dev.gajae.gjcmobile.ui
 
 import android.content.Context
 import android.content.res.Resources
+import androidx.core.content.edit
 import dev.gajae.gjcmobile.core.AppLanguage
 import dev.gajae.gjcmobile.core.L10n
 
@@ -19,7 +20,7 @@ object LanguageSetting {
     }
 
     fun save(context: Context, choice: AppLanguage?) {
-        prefs(context).edit().apply { if (choice == null) remove(KEY) else putString(KEY, choice.tag) }.apply()
+        prefs(context).edit { if (choice == null) remove(KEY) else putString(KEY, choice.tag) }
         apply(context)
     }
 

@@ -55,7 +55,7 @@ data class WidgetHost(
                 WidgetSession(
                     sessionId = summary.sessionId,
                     cwd = summary.cwd,
-                    label = summary.title?.takeIf { it.isNotBlank() } ?: summary.cwd.substringAfterLast('/').ifEmpty { tr("세션", "Session") },
+                    label = summary.title?.takeIf { it.isNotBlank() } ?: summary.cwd.substringAfterLast('/').ifEmpty { tr("세션", "Session", "会话") },
                     running = running,
                     waiting = waitingBySession[summary.sessionId] ?: 0,
                     endedAt = when {
@@ -69,7 +69,7 @@ data class WidgetHost(
             // An ask in a session past the first page of the list still counts.
             val unlisted = waitingBySession.filterKeys { it !in listedIds }.map { (sessionId, count) ->
                 before[sessionId]?.copy(waiting = count, running = true, endedAt = null)
-                    ?: WidgetSession(sessionId, "", tr("세션", "Session"), running = true, waiting = count, endedAt = null)
+                    ?: WidgetSession(sessionId, "", tr("세션", "Session", "会话"), running = true, waiting = count, endedAt = null)
             }
             val kept = (unlisted + listed).filter {
                 it.waiting > 0 || it.running || (it.endedAt != null && Duration.between(it.endedAt, now) < ENDED_MEMORY)
@@ -118,7 +118,7 @@ data class WidgetSession(
             return WidgetSession(
                 sessionId = json["sessionId"].str ?: return null,
                 cwd = json["cwd"].str ?: "",
-                label = json["label"].str ?: tr("세션", "Session"),
+                label = json["label"].str ?: tr("세션", "Session", "会话"),
                 running = json["running"].bool ?: false,
                 waiting = json["waiting"].int ?: 0,
                 endedAt = json["endedAt"].str?.let(::parseInstant),
@@ -158,20 +158,20 @@ data class WidgetState(
     /** Big status line: what to do, never a reassuring number that may be stale. */
     val headline: String
         get() = when {
-            !paired -> tr("연결된 컴퓨터 없음", "No computer paired")
-            waiting > 0 -> tr("응답 대기 $waiting", "$waiting waiting for you")
-            needsCheck -> tr("확인 필요", "Needs check")
-            running > 0 -> tr("작업 중 $running", "$running working")
-            else -> tr("대기 없음", "Nothing waiting")
+            !paired -> tr("연결된 컴퓨터 없음", "No computer paired", "未配对电脑")
+            waiting > 0 -> tr("응답 대기 $waiting", "$waiting waiting for you", "$waiting 个等你回复")
+            needsCheck -> tr("확인 필요", "Needs check", "需要检查")
+            running > 0 -> tr("작업 중 $running", "$running working", "$running 个运行中")
+            else -> tr("대기 없음", "Nothing waiting", "没有等待")
         }
 
     /** One line for the lock screen and small widget footer: no session names. */
     fun summary(now: Instant): String {
         if (!paired) return headline
-        val age = observedAt?.let { age(it, now) } ?: tr("확인 안 됨", "Not checked")
+        val age = observedAt?.let { age(it, now) } ?: tr("확인 안 됨", "Not checked", "未检查")
         val parts = buildList {
-            if (waiting > 0) add(tr("대기 $waiting", "$waiting waiting"))
-            if (needsCheck) add(tr("확인 필요", "Needs check")) else if (running > 0) add(tr("작업중 $running", "$running working")) else if (waiting == 0) add(tr("대기 없음", "Nothing waiting"))
+            if (waiting > 0) add(tr("대기 $waiting", "$waiting waiting", "$waiting 个等待"))
+            if (needsCheck) add(tr("확인 필요", "Needs check", "需要检查")) else if (running > 0) add(tr("작업중 $running", "$running working", "$running 个运行中")) else if (waiting == 0) add(tr("대기 없음", "Nothing waiting", "没有等待"))
             add(age)
         }
         return parts.joinToString(" · ")
@@ -218,18 +218,18 @@ data class WidgetState(
         fun age(at: Instant, now: Instant): String {
             val minutes = Duration.between(at, now).toMinutes().coerceAtLeast(0)
             return when {
-                minutes < 1 -> tr("방금", "just now")
-                minutes < 60 -> tr("${minutes}분 전", "${minutes}m ago")
-                minutes < 60 * 24 -> tr("${minutes / 60}시간 전", "${minutes / 60}h ago")
-                else -> tr("${minutes / (60 * 24)}일 전", "${minutes / (60 * 24)}d ago")
+                minutes < 1 -> tr("방금", "just now", "刚刚")
+                minutes < 60 -> tr("${minutes}분 전", "${minutes}m ago", "${minutes} 分钟前")
+                minutes < 60 * 24 -> tr("${minutes / 60}시간 전", "${minutes / 60}h ago", "${minutes / 60} 小时前")
+                else -> tr("${minutes / (60 * 24)}일 전", "${minutes / (60 * 24)}d ago", "${minutes / (60 * 24)} 天前")
             }
         }
     }
 }
 
 fun WidgetState.Row.status(now: Instant): String = when (kind) {
-    WidgetState.Kind.WAITING -> if (waiting > 1) tr("응답 대기 $waiting", "$waiting waiting for you") else tr("응답 대기", "Waiting for you")
-    WidgetState.Kind.UNCONFIRMED -> tr("확인 필요", "Needs check")
-    WidgetState.Kind.RUNNING -> tr("작업 중", "Working")
-    WidgetState.Kind.ENDED -> tr("실행 종료 · ${at?.let { WidgetState.age(it, now) } ?: ""}", "Ended · ${at?.let { WidgetState.age(it, now) } ?: ""}").trimEnd(' ', '·')
+    WidgetState.Kind.WAITING -> if (waiting > 1) tr("응답 대기 $waiting", "$waiting waiting for you", "$waiting 个等你回复") else tr("응답 대기", "Waiting for you", "等你回复")
+    WidgetState.Kind.UNCONFIRMED -> tr("확인 필요", "Needs check", "需要检查")
+    WidgetState.Kind.RUNNING -> tr("작업 중", "Working", "运行中")
+    WidgetState.Kind.ENDED -> tr("실행 종료 · ${at?.let { WidgetState.age(it, now) } ?: ""}", "Ended · ${at?.let { WidgetState.age(it, now) } ?: ""}", "已结束 · ${at?.let { WidgetState.age(it, now) } ?: ""}").trimEnd(' ', '·')
 }

@@ -83,7 +83,7 @@ class GjcWidget : GlanceAppWidget() {
             GlanceModifier.fillMaxSize().background(INK).cornerRadius(16.dp).padding(12.dp)
                 .clickable(actionStartActivity(openApp(context, null))),
         ) {
-            Text(tr("가재코드", "Gajae Code"), style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
+            Text(tr("가재코드", "Gajae Code", "Gajae Code"), style = TextStyle(color = ColorProvider(MUTED), fontSize = 11.sp))
             Text(state.headline, maxLines = 1, style = TextStyle(color = ColorProvider(headlineColor), fontSize = 20.sp, fontWeight = FontWeight.Bold))
             Text(state.summary(now), maxLines = 1, style = TextStyle(color = ColorProvider(MUTED), fontSize = 12.sp))
             if (state.rows.isNotEmpty()) Spacer(GlanceModifier.height(8.dp))
