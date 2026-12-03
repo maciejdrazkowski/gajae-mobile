@@ -91,7 +91,7 @@ class LanguageTest {
     @Test
     fun widgetTextInChinese() {
         L10n.language = AppLanguage.CHINESE
-        assertEquals("未配对电脑", WidgetState.present(emptyList(), t0).headline)
+        assertEquals("没有已配对的电脑", WidgetState.present(emptyList(), t0).headline)
         val host = WidgetHost.observe(
             null, "h", "mac",
             listOf(SessionSummary("r", "/w/r", null, null, true), SessionSummary("w", "/w/w", null, null, true)),

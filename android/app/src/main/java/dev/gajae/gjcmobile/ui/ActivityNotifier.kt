@@ -49,7 +49,7 @@ class ActivityNotifier(context: Context) {
         val (channel, title, body) = when (alert) {
             is ActivityAlerts.Alert.Ask -> Triple(CHANNEL_ASK, tr("질문 대기 · $session", "Question waiting · $session", "问题待答 · $session"), alert.title)
             is ActivityAlerts.Alert.Started -> Triple(CHANNEL_STATUS, tr("작업 시작 · $session", "Started · $session", "已开始 · $session"), null)
-            is ActivityAlerts.Alert.Finished -> Triple(CHANNEL_STATUS, tr("작업 끝 · $session", "Finished · $session", "已完成 · $session"), tr("응답을 기다리고 있습니다.", "Waiting for your reply.", "正在等待你的回复。"))
+            is ActivityAlerts.Alert.Finished -> Triple(CHANNEL_STATUS, tr("작업 끝 · $session", "Finished · $session", "已结束 · $session"), tr("응답을 기다리고 있습니다.", "Waiting for your reply.", "正在等待你的回复。"))
         }
         val open = PendingIntent.getActivity(
             context, 0,

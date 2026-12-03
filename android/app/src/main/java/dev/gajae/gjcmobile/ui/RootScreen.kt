@@ -63,6 +63,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import dev.gajae.gjcmobile.core.enCount
 import dev.gajae.gjcmobile.core.tr
 
@@ -266,7 +267,7 @@ fun sessionAge(date: Instant, now: Instant = Instant.now()): String {
         minutes < 60 -> tr("${minutes}분 전", "${minutes}m ago", "${minutes} 分钟前")
         minutes < 60 * 24 -> tr("${minutes / 60}시간 전", "${minutes / 60}h ago", "${minutes / 60} 小时前")
         minutes < 60 * 24 * 30 -> tr("${minutes / (60 * 24)}일 전", "${minutes / (60 * 24)}d ago", "${minutes / (60 * 24)} 天前")
-        else -> DateTimeFormatter.ofPattern("yyyy. M. d.").withZone(ZoneId.systemDefault()).format(date)
+        else -> DateTimeFormatter.ofPattern(tr("yyyy. M. d.", "MMM d, yyyy", "yyyy年M月d日"), Locale.ENGLISH).withZone(ZoneId.systemDefault()).format(date)
     }
 }
 

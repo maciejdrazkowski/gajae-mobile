@@ -158,9 +158,9 @@ data class WidgetState(
     /** Big status line: what to do, never a reassuring number that may be stale. */
     val headline: String
         get() = when {
-            !paired -> tr("연결된 컴퓨터 없음", "No computer paired", "未配对电脑")
+            !paired -> tr("연결된 컴퓨터 없음", "No computer paired", "没有已配对的电脑")
             waiting > 0 -> tr("응답 대기 $waiting", "$waiting waiting for you", "$waiting 个等你回复")
-            needsCheck -> tr("확인 필요", "Needs check", "需要检查")
+            needsCheck -> tr("확인 필요", "Check needed", "需要确认")
             running > 0 -> tr("작업 중 $running", "$running working", "$running 个运行中")
             else -> tr("대기 없음", "Nothing waiting", "没有等待")
         }
@@ -171,7 +171,7 @@ data class WidgetState(
         val age = observedAt?.let { age(it, now) } ?: tr("확인 안 됨", "Not checked", "未检查")
         val parts = buildList {
             if (waiting > 0) add(tr("대기 $waiting", "$waiting waiting", "$waiting 个等待"))
-            if (needsCheck) add(tr("확인 필요", "Needs check", "需要检查")) else if (running > 0) add(tr("작업중 $running", "$running working", "$running 个运行中")) else if (waiting == 0) add(tr("대기 없음", "Nothing waiting", "没有等待"))
+            if (needsCheck) add(tr("확인 필요", "Check needed", "需要确认")) else if (running > 0) add(tr("작업중 $running", "$running working", "$running 个运行中")) else if (waiting == 0) add(tr("대기 없음", "Nothing waiting", "没有等待"))
             add(age)
         }
         return parts.joinToString(" · ")
@@ -229,7 +229,7 @@ data class WidgetState(
 
 fun WidgetState.Row.status(now: Instant): String = when (kind) {
     WidgetState.Kind.WAITING -> if (waiting > 1) tr("응답 대기 $waiting", "$waiting waiting for you", "$waiting 个等你回复") else tr("응답 대기", "Waiting for you", "等你回复")
-    WidgetState.Kind.UNCONFIRMED -> tr("확인 필요", "Needs check", "需要检查")
+    WidgetState.Kind.UNCONFIRMED -> tr("확인 필요", "Check needed", "需要确认")
     WidgetState.Kind.RUNNING -> tr("작업 중", "Working", "运行中")
     WidgetState.Kind.ENDED -> tr("실행 종료 · ${at?.let { WidgetState.age(it, now) } ?: ""}", "Ended · ${at?.let { WidgetState.age(it, now) } ?: ""}", "已结束 · ${at?.let { WidgetState.age(it, now) } ?: ""}").trimEnd(' ', '·')
 }

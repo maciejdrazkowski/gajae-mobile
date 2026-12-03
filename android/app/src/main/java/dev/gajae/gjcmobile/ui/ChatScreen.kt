@@ -471,7 +471,7 @@ private fun TerminalAskView(call: ToolCall) {
         } else {
             questions.forEach { q ->
                 SelectionContainer { Text(q.question, style = MaterialTheme.typography.bodyMedium, color = Palette.cream) }
-                if (q.multi) Text(tr("여러 개 선택", "Multiple choice", "多选"), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
+                if (q.multi) Text(tr("여러 개 선택", "Select any", "多选"), style = MaterialTheme.typography.labelSmall, color = Palette.muted)
                 q.options.forEach { Text("• $it", style = MaterialTheme.typography.labelMedium, color = Palette.muted) }
             }
         }

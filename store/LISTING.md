@@ -117,8 +117,8 @@ Android 应用界面支持简体中文、英文和韩文，默认跟随手机语
 
 ```
 This app is a remote control for a coding agent that runs on the user's own computer; it has no accounts and no login.
-To review without a computer, tap "컴퓨터 없이 데모로 체험" on the first screen (iOS; on an Android phone set to English it reads "Try the demo without a computer"). It pairs with our public demo host, which returns scripted replies and executes nothing.
-Suggested flow: send any message (e.g. "Run the test suite and fix any failures"); the demo asks for approval to run a command; tap "Allow once" or "Reject". Add the "가재코드 상태" widget from the Home Screen to see sessions waiting for an answer; tapping it opens that session.
+To review without a computer, tap "컴퓨터 없이 데모로 체험" on the first screen (iOS and Korean Android; on Android in any language other than Korean or Chinese it reads "Try the demo without a computer"). It pairs with our public demo host, which returns scripted replies and executes nothing.
+Suggested flow: send any message (e.g. "Run the test suite and fix any failures"); the demo asks for approval to run a command; tap "Allow once" or "Reject". Add the "가재코드 상태" widget ("Gajae Code status" on Android in English) from the Home Screen to see sessions waiting for an answer; tapping it opens that session.
 The app uses only standard cryptography (X25519, AES-GCM) to protect the user's own data in transit (ITSAppUsesNonExemptEncryption = NO).
 ```
 
