@@ -125,7 +125,7 @@ const terminalTurns = new Set<string>();
 // `orphan`: gjc no longer tracks it as the session's active prompt, so session/close does not settle it either.
 const queuedPrompts = new Map<
 	string,
-	{ steerId: string; blocks: any[]; taken?: boolean; orphan?: boolean; settle: (outcome: "consumed" | "removed" | "closed") => void }
+	{ steerId: string; blocks: any[]; taken?: boolean; orphan?: boolean; settle: (outcome: "consumed" | "removed" | "failed" | "closed") => void }
 >();
 // Sessions this process is attached to as a terminal's: a live TUI hosted them when they were loaded. Like gjc 0.20.0,
 // the attachment stays until session/close, also after that TUI ended, and session/delete refuses such a session.
@@ -368,8 +368,18 @@ async function handle(msg: any) {
 						const entry = { id: steerId, text: listed || (hasImage ? "[Image]" : ""), mode: ahead ? "followUp" : "steer", label: ahead ? "Follow-up" : "Steer" } as const;
 						steers.set(sid, [...(steers.get(sid) ?? []), entry]);
 					}, 400);
-				const outcome = await new Promise<"consumed" | "removed" | "closed">(settle => queuedPrompts.set(sid, { steerId, blocks: params.prompt, settle }));
+				const outcome = await new Promise<"consumed" | "removed" | "failed" | "closed">(settle => queuedPrompts.set(sid, { steerId, blocks: params.prompt, settle }));
 				if (outcome === "removed") return write({ jsonrpc: "2.0", id, error: { code: -32603, message: "Prompt submission failed." } });
+				if (outcome === "failed")
+					return write({
+						jsonrpc: "2.0",
+						id,
+						error: {
+							code: -32603,
+							message: "Internal error: Prompt submission failed.",
+							data: { code: "prompt_failed", details: "Agent run failed after execution started.", phase: "post_start" },
+						},
+					});
 				if (outcome === "closed") return reply({ stopReason: "cancelled" });
 				update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `받은 블록: ${params.prompt.map((b: any) => b.type).join(",")}` } });
 				reply({ stopReason: "end_turn" });
@@ -653,6 +663,17 @@ async function handle(msg: any) {
 						queuedPrompts.delete(params.sessionId);
 						steers.set(params.sessionId, (steers.get(params.sessionId) ?? []).filter(s => s.id !== waiting.steerId));
 						waiting.settle("removed");
+					}
+					return reply({ accepted: true });
+				}
+				// "terminal fails it" stands for gjc failing the phone prompt after its run started, marked as such (gjc 0.22.3,
+				// measured 2026-12-04: `phase: "post_start"`).
+				if (text === "terminal fails it") {
+					const waiting = queuedPrompts.get(params.sessionId);
+					if (waiting) {
+						queuedPrompts.delete(params.sessionId);
+						steers.set(params.sessionId, (steers.get(params.sessionId) ?? []).filter(s => s.id !== waiting.steerId));
+						waiting.settle("failed");
 					}
 					return reply({ accepted: true });
 				}
