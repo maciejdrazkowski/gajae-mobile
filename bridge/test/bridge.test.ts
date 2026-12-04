@@ -1140,6 +1140,24 @@ describe("sessions over the bridge", () => {
 			});
 		});
 
+		test("goes back to the phone when gjc never listed it and fails it after the TUI turn streamed", async () => {
+			// gjc 0.22.3 keeps a prompt in its 30s idle wait outside the queue ("즉시" makes the fake never list it): the echo
+			// is shown after the grace, but the TUI turn's output still is not the prompt's.
+			const { client, sid } = await startTerminalTurn();
+			const { turnId } = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "즉시 기다리는 지시" }] });
+			await client.waitFor(e => e.ev === "session.update" && e.p.sessionId === sid && e.p.update.sessionUpdate === "user_message_chunk", 5000);
+			await client.request("sdk.control", { sessionId: sid, op: "turn.steer", input: { text: "terminal says" } });
+			await client.waitFor(e => e.ev === "session.update" && e.p.sessionId === sid && e.p.update.sessionUpdate === "agent_message_chunk", 3000);
+			await client.request("sdk.control", { sessionId: sid, op: "turn.steer", input: { text: "terminal drops it" } });
+			expect((await client.waitFor(turnEnd(sid), 3000)).p.update).toEqual({
+				sessionUpdate: TURN_END,
+				stopReason: "error",
+				error: "Prompt submission failed.",
+				undelivered: true,
+				turnId,
+			});
+		});
+
 		test("is not given back when gjc fails it after the TUI turn took it and answered", async () => {
 			const { client, sid } = await startTerminalTurn();
 			const { turnId } = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "넘겨진 지시" }] });
