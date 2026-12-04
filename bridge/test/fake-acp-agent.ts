@@ -387,6 +387,15 @@ async function handle(msg: any) {
 					error: { code: -32603, message: "Internal error: Cannot submit work while compact is in progress.", data: { code: "busy", details: "Cannot submit work while compact is in progress." } },
 				});
 			}
+			if (texts.join(" ").startsWith("noauth")) {
+				// Like gjc 0.22.3 when the session's model preset has no usable credentials (seen 2026-12-04): refused at
+				// admission, nothing is echoed.
+				return write({
+					jsonrpc: "2.0",
+					id,
+					error: { code: -32000, message: 'Authentication required: Model preset "claude-mythos" has no usable provider credentials.' },
+				});
+			}
 			if (texts.join(" ").startsWith("behind") || texts.join(" ").startsWith("died")) {
 				// Like gjc 0.22.3 when the prior run does not end within its 30s wait (measured 2026-12-03, a phone prompt
 				// sent as the terminal's session compacted): the echo comes, then "Prompt submission failed.". "died" stands

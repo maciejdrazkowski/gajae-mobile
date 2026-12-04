@@ -98,9 +98,15 @@ const PREFLIGHT_CANCELLED = "Prompt preflight was cancelled before execution";
  * progress."); sent behind a run that does not end within gjc's 30s wait (`GJC_PROMPT_IDLE_WAIT_MS`), the host logs
  * "Timed out waiting for prior agent run to finish before prompting." and the phone gets "Prompt submission failed.".
  * The echo had come both times, and the session file never got the message.
+ *
+ * gjc also refuses a prompt at the door, before any of it is submitted (acp prompt admission, 0.22.3): the session's
+ * model preset has no usable credentials (`authentication_failed`, seen 2026-12-04: a 900-character phone message was
+ * lost to it) or another prompt is still being settled (`conflict`).
  */
-const HOST_BUSY_CODE = "busy";
+const REFUSED_CODES = new Set(["busy", "authentication_failed", "conflict"]);
 const SUBMISSION_FAILED = "Prompt submission failed";
+/** ACP's own auth_required error (-32000), as the phone showed it on 2026-12-04; told by its message when no data code comes. */
+const AUTH_REQUIRED = "Authentication required";
 
 export interface BufferedUpdate {
 	seq: number;
@@ -2245,8 +2251,8 @@ function terminalSession(): AcpError {
  */
 function neverRan(error: unknown, message: string, turnOutput: boolean): boolean {
 	const code = error instanceof AcpError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
-	if (code === HOST_BUSY_CODE) return true;
-	return !turnOutput && message.includes(SUBMISSION_FAILED);
+	if (typeof code === "string" && REFUSED_CODES.has(code)) return true;
+	return !turnOutput && (message.includes(SUBMISSION_FAILED) || message.includes(AUTH_REQUIRED));
 }
 
 function isActive(state: SessionState): boolean {

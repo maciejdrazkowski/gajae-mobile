@@ -1321,6 +1321,14 @@ describe("sessions over the bridge", () => {
 				undelivered: true,
 				turnId: behind.turnId,
 			});
+			const noauth = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "noauth 보이냐" }] });
+			expect(await nextEnd()).toEqual({
+				sessionUpdate: TURN_END,
+				stopReason: "error",
+				error: 'Authentication required: Model preset "claude-mythos" has no usable provider credentials.',
+				undelivered: true,
+				turnId: noauth.turnId,
+			});
 			// A turn that failed after the agent had started answering did reach the model: not handed back.
 			const died = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "died 보이냐" }] });
 			expect(await nextEnd()).toEqual({ sessionUpdate: TURN_END, stopReason: "error", error: "Internal error: Prompt submission failed.", turnId: died.turnId });
