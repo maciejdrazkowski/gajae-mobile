@@ -645,6 +645,22 @@ async function handle(msg: any) {
 					update(params.sessionId, { sessionUpdate: "tool_call_update", toolCallId: "terminal-tool", status: "completed" });
 					return reply({ accepted: true });
 				}
+				// "terminal says" stands for the TUI turn's own answer streaming while a phone prompt waits behind it.
+				if (text === "terminal says") {
+					update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "터미널 턴의 답" } });
+					return reply({ accepted: true });
+				}
+				// "terminal drops it" stands for gjc failing the phone prompt queued behind the TUI turn (gjc 0.22.3: its 30s
+				// wait for the prior run ran out), "Prompt submission failed." whether or not the turn had taken it.
+				if (text === "terminal drops it") {
+					const waiting = queuedPrompts.get(params.sessionId);
+					if (waiting) {
+						queuedPrompts.delete(params.sessionId);
+						steers.set(params.sessionId, (steers.get(params.sessionId) ?? []).filter(s => s.id !== waiting.steerId));
+						waiting.settle("removed");
+					}
+					return reply({ accepted: true });
+				}
 				// "terminal esc" stands for the TUI's Esc on a run that carries the phone's prompt. Seen 2026-11-08 on pve3
 				// (gjc 0.19.3): the run stopped and the host went idle, but the ACP prompt was never answered and gjc reported
 				// working on.

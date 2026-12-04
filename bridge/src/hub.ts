@@ -101,6 +101,7 @@ const PREFLIGHT_CANCELLED = "Prompt preflight was cancelled before execution";
  *
  * gjc also refuses a prompt at the door, before any of it is submitted (acp prompt admission, 0.22.3), while another
  * prompt is still being settled (`conflict`). A refusal for want of credentials is `#promptThroughHost`'s.
+ * A failure gjc marks `phase: "post_start"` ran (measured 2026-12-04: "Agent run failed after execution started.").
  */
 const REFUSED_CODES = new Set(["busy", "conflict"]);
 const SUBMISSION_FAILED = "Prompt submission failed";
@@ -917,11 +918,12 @@ export class SessionHub {
 		if (typeof kind === "string" && STREAMED_TEXT_UPDATES.has(kind)) {
 			const text = (update.content as { text?: unknown } | undefined)?.text;
 			if (typeof text === "string") state.throughput.add(text);
-			state.turnOutput = true;
+			// While the prompt's echo is held it still waits in gjc's queue: the output is the TUI turn's it waits behind.
+			if (!state.echoHold) state.turnOutput = true;
 			return;
 		}
 		if (kind === "tool_call" || kind === "tool_call_update") {
-			state.turnOutput = true;
+			if (!state.echoHold) state.turnOutput = true;
 			const id = update.toolCallId;
 			if (typeof id !== "string") return;
 			if (update.status === "completed" || update.status === "failed") state.throughput.toolEnded(id);
@@ -1495,6 +1497,7 @@ export class SessionHub {
 		if (promptBytes > PROMPT_BYTES_LIMIT) throw promptTooLarge(params.prompt, promptBytes);
 		state.running = true;
 		// From here this prompt is what asks the phone; it ends behind whatever the cut turn left running.
+		const cutBefore = state.phoneTurnCut === true;
 		state.phoneTurnCut = false;
 		const turnId = crypto.randomUUID();
 		state.turnId = turnId;
@@ -1529,8 +1532,14 @@ export class SessionHub {
 				if (message.includes(PREFLIGHT_CANCELLED)) this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "cancelled", undelivered: true });
 				else if (authRefused(error, message)) void this.#promptThroughHost(state, turn, params.prompt, message);
 				// Refused before it ran: the phone that sent it takes the message back instead of losing it behind the error.
-				else if (neverRan(error, message, state.turnOutput === true))
+				else if (neverRan(error, message, state.turnOutput === true)) {
+					// It never ran, so it cut nothing; a turn cut before it (an ACP death under a phone turn) still runs.
+					if (cutBefore && state.inTmux) {
+						state.phoneTurnCut = true;
+						this.#watchCutTurn(state);
+					}
 					this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "error", error: message, undelivered: true });
+				}
 				else {
 					// The failure does not tell whether the TUI host took the prompt and runs it.
 					if (state.inTmux) {
@@ -2289,9 +2298,10 @@ function authRefused(error: unknown, message: string): boolean {
 }
 
 function neverRan(error: unknown, message: string, turnOutput: boolean): boolean {
-	const code = error instanceof AcpError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
-	if (typeof code === "string" && REFUSED_CODES.has(code)) return true;
-	return !turnOutput && message.includes(SUBMISSION_FAILED);
+	const data = error instanceof AcpError ? (error.data as { code?: unknown; phase?: unknown } | undefined) : undefined;
+	if (data?.phase === "post_start") return false;
+	if (typeof data?.code === "string" && REFUSED_CODES.has(data.code)) return true;
+	return !turnOutput && (message.includes(SUBMISSION_FAILED) || message.includes(AUTH_REQUIRED));
 }
 
 function isActive(state: SessionState): boolean {
