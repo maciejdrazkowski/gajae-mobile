@@ -149,8 +149,15 @@ interface SessionState {
 	turnBehindHost?: boolean;
 	/** The text of that prompt when it carries attachments: still listed by gjc's queue means it waits there. */
 	turnAttachmentText?: string;
-	/** Whether the agent has said or done anything since that prompt went in: a prompt that failed before any of it never ran. */
+	/** Whether the agent has said or done anything for that prompt: a prompt that failed before any of it never ran. */
 	turnOutput?: boolean;
+	/**
+	 * Whether that prompt is known to be with the model, so output counts as its own: at once when it did not go in
+	 * behind a host turn, else only once gjc's queue listed it and then no longer did. A prompt gjc never lists (its
+	 * 30s idle wait keeps it outside the queue) is not counted on a timeout: the host turn's output is not its own, and a
+	 * failure after it started is marked `phase: "post_start"` (gjc 0.22.3).
+	 */
+	turnHandedOver?: boolean;
 	/** That prompt's own message while it waits in gjc's queue (see `#holdEcho`). */
 	echoHold?: EchoHold;
 	/** The last `gjcPhase` gjc reported for the session (`session_info_update`). */
@@ -637,6 +644,9 @@ export class SessionHub {
 			if (sampledAt - hold.echoedAt < ECHO_QUEUE_GRACE_MS) return;
 		} else if (queue.some(m => m.id === hold.queueId)) {
 			return;
+		} else {
+			// Listed, now gone: gjc handed it to the model.
+			state.turnHandedOver = true;
 		}
 		this.#releaseEcho(state);
 	}
@@ -918,12 +928,11 @@ export class SessionHub {
 		if (typeof kind === "string" && STREAMED_TEXT_UPDATES.has(kind)) {
 			const text = (update.content as { text?: unknown } | undefined)?.text;
 			if (typeof text === "string") state.throughput.add(text);
-			// While the prompt's echo is held it still waits in gjc's queue: the output is the TUI turn's it waits behind.
-			if (!state.echoHold) state.turnOutput = true;
+			if (state.turnHandedOver) state.turnOutput = true;
 			return;
 		}
 		if (kind === "tool_call" || kind === "tool_call_update") {
-			if (!state.echoHold) state.turnOutput = true;
+			if (state.turnHandedOver) state.turnOutput = true;
 			const id = update.toolCallId;
 			if (typeof id !== "string") return;
 			if (update.status === "completed" || update.status === "failed") state.throughput.toolEnded(id);
@@ -1512,6 +1521,7 @@ export class SessionHub {
 				: undefined;
 		state.stuckCheck = { at: Date.now() };
 		state.turnOutput = false;
+		state.turnHandedOver = !state.hostRunning;
 		this.#track(state, { sessionUpdate: "x_gjcm_turn_start" });
 		const turn: Promise<void> = acp.request("session/prompt", { sessionId: params.sessionId, prompt: params.prompt }).then(
 			result => {
