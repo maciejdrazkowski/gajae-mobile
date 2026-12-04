@@ -92,6 +92,21 @@ const STALE_ATTACHMENT = "SDK session attachment is stale";
  * after a photo prompt; 800ms later it settled as cancelled and was kept).
  */
 const PREFLIGHT_CANCELLED = "Prompt preflight was cancelled before execution";
+/**
+ * How gjc refuses a prompt it never ran in a session a terminal hosts (measured 2026-12-03 on gjc 0.22.3): sent while
+ * the host compacts, `session/prompt` fails after 5s with data code `busy` ("Cannot submit work while compact is in
+ * progress."); sent behind a run that does not end within gjc's 30s wait (`GJC_PROMPT_IDLE_WAIT_MS`), the host logs
+ * "Timed out waiting for prior agent run to finish before prompting." and the phone gets "Prompt submission failed.".
+ * The echo had come both times, and the session file never got the message.
+ *
+ * gjc also refuses a prompt at the door, before any of it is submitted (acp prompt admission, 0.22.3): the session's
+ * model preset has no usable credentials (`authentication_failed`, seen 2026-12-04: a 900-character phone message was
+ * lost to it) or another prompt is still being settled (`conflict`).
+ */
+const REFUSED_CODES = new Set(["busy", "authentication_failed", "conflict"]);
+const SUBMISSION_FAILED = "Prompt submission failed";
+/** ACP's own auth_required error (-32000), as the phone showed it on 2026-12-04; told by its message when no data code comes. */
+const AUTH_REQUIRED = "Authentication required";
 
 export interface BufferedUpdate {
 	seq: number;
@@ -134,6 +149,8 @@ interface SessionState {
 	turnBehindHost?: boolean;
 	/** The text of that prompt when it carries attachments: still listed by gjc's queue means it waits there. */
 	turnAttachmentText?: string;
+	/** Whether the agent has said or done anything since that prompt went in: a prompt that failed before any of it never ran. */
+	turnOutput?: boolean;
 	/** That prompt's own message while it waits in gjc's queue (see `#holdEcho`). */
 	echoHold?: EchoHold;
 	/** The last `gjcPhase` gjc reported for the session (`session_info_update`). */
@@ -902,9 +919,11 @@ export class SessionHub {
 		if (typeof kind === "string" && STREAMED_TEXT_UPDATES.has(kind)) {
 			const text = (update.content as { text?: unknown } | undefined)?.text;
 			if (typeof text === "string") state.throughput.add(text);
+			state.turnOutput = true;
 			return;
 		}
 		if (kind === "tool_call" || kind === "tool_call_update") {
+			state.turnOutput = true;
 			const id = update.toolCallId;
 			if (typeof id !== "string") return;
 			if (update.status === "completed" || update.status === "failed") state.throughput.toolEnded(id);
@@ -1491,6 +1510,7 @@ export class SessionHub {
 				? { blocks: echoed, updates: [], text: queueText(params.prompt), before: new Set(state.queued.map(m => m.id)) }
 				: undefined;
 		state.stuckCheck = { at: Date.now() };
+		state.turnOutput = false;
 		this.#track(state, { sessionUpdate: "x_gjcm_turn_start" });
 		const turn: Promise<void> = acp.request("session/prompt", { sessionId: params.sessionId, prompt: params.prompt }).then(
 			result => {
@@ -1509,6 +1529,9 @@ export class SessionHub {
 				if (message.includes(STALE_ATTACHMENT)) state.loaded = false;
 				// A stop, not a failure; `undelivered` tells the phone that sent it to put the message back in its composer.
 				if (message.includes(PREFLIGHT_CANCELLED)) this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "cancelled", undelivered: true });
+				// Refused before it ran: the phone that sent it takes the message back instead of losing it behind the error.
+				else if (neverRan(error, message, state.turnOutput === true))
+					this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "error", error: message, undelivered: true });
 				else {
 					// The failure does not tell whether the TUI host took the prompt and runs it.
 					if (state.inTmux) {
@@ -2220,6 +2243,16 @@ function errorCode(error: unknown): unknown {
 /** A session a TUI hosts is deleted there (gjc refuses it over ACP). */
 function terminalSession(): AcpError {
 	return new AcpError(-32004, "PC 터미널(gjc TUI)에서 열려 있는 세션입니다. 그 창에서 /session delete로 지우거나, 창을 닫은 뒤 다시 지우세요.", { code: "terminal_session" });
+}
+
+/**
+ * Whether a failed `session/prompt` is one gjc never ran: refused as busy, or a failed submission with nothing from the
+ * agent since the prompt went in (a turn that died midway has said or done something by then).
+ */
+function neverRan(error: unknown, message: string, turnOutput: boolean): boolean {
+	const code = error instanceof AcpError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
+	if (typeof code === "string" && REFUSED_CODES.has(code)) return true;
+	return !turnOutput && (message.includes(SUBMISSION_FAILED) || message.includes(AUTH_REQUIRED));
 }
 
 function isActive(state: SessionState): boolean {
