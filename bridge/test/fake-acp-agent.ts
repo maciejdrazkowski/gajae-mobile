@@ -70,6 +70,11 @@ if (process.argv.includes("sdk") && process.argv.includes("session") && rawAt >=
 			fs.writeFileSync(file("answer.json"), JSON.stringify(input));
 			out({ accepted: true });
 		}
+	} else if (op === "turn.prompt") {
+		// The host takes a prompt its CLI brings (gjc 0.22.3, measured 2026-12-04); `<id>.host-prompt.json` stands for it.
+		fs.mkdirSync(path.dirname(file("host-prompt.json")), { recursive: true });
+		fs.writeFileSync(file("host-prompt.json"), JSON.stringify(input));
+		out({ accepted: true, commandId: "c1", turnId: "h1", clientRef: input.clientRef });
 	} else failed("unknown_operation", `Unknown control operation: ${op}.`);
 	process.exit(0);
 }

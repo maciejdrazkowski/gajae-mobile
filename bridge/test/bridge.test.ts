@@ -1321,20 +1321,43 @@ describe("sessions over the bridge", () => {
 				undelivered: true,
 				turnId: behind.turnId,
 			});
-			const noauth = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "noauth 보이냐" }] });
-			expect(await nextEnd()).toEqual({
-				sessionUpdate: TURN_END,
-				stopReason: "error",
-				error: 'Authentication required: Model preset "claude-mythos" has no usable provider credentials.',
-				undelivered: true,
-				turnId: noauth.turnId,
-			});
 			// A turn that failed after the agent had started answering did reach the model: not handed back.
 			const died = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "died 보이냐" }] });
 			expect(await nextEnd()).toEqual({ sessionUpdate: TURN_END, stopReason: "error", error: "Internal error: Prompt submission failed.", turnId: died.turnId });
 			const again = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "다시 됐나" }] });
 			expect(await nextEnd()).toEqual({ sessionUpdate: TURN_END, stopReason: "end_turn", turnId: again.turnId });
 		});
+
+		test("a phone prompt gjc ACP refuses for want of credentials goes to the terminal that hosts the session", async () => {
+			// Seen 2026-12-04 on gjc 0.22.3: the TUI host answered on its model while its ACP attachment refused every phone
+			// prompt ("Model preset ... has no usable provider credentials."); the host's CLI took the same prompt.
+			const refusal = 'Authentication required: Model preset "claude-mythos" has no usable provider credentials.';
+			const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "gjcm-host-prompt-"));
+			const bridge = await useBridge();
+			const { client } = await bridge.pairedClient();
+			const sid = (await client.request("session.new", { cwd })).sessionId;
+			const { turnId } = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "noauth 보이냐" }] });
+			expect((await client.waitFor(turnEnd(sid), 10_000)).p.update).toEqual({ sessionUpdate: TURN_END, stopReason: "end_turn", turnId });
+			expect(JSON.parse(fs.readFileSync(path.join(cwd, ".gjc", "state", "sdk", `${sid}.host-prompt.json`), "utf8"))).toEqual({ text: "noauth 보이냐", clientRef: turnId });
+			// The host echoes nothing for it: the bridge shows the message as said.
+			expect(client.events.some(e => e.ev === "session.update" && e.p.sessionId === sid && e.p.update.sessionUpdate === "user_message_chunk" && e.p.update.content.text === "noauth 보이냐")).toBe(true);
+			// A photo cannot go that way: the message comes back with the refusal.
+			const withPhoto = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "noauth 사진" }, photo] });
+			const end = (await client.waitFor(e => turnEnd(sid)(e) && e.p.update.turnId === withPhoto.turnId, 10_000)).p.update;
+			expect(end).toEqual({ sessionUpdate: TURN_END, stopReason: "error", error: refusal, undelivered: true, turnId: withPhoto.turnId });
+		}, 30_000);
+
+		test("gives such a prompt back when no terminal hosts the session or the host refuses it too", async () => {
+			const refusing: Record<string, string>[] = [{ FAKE_SURFACE: "sdk" }, { FAKE_CLI_FAIL: "1" }];
+			for (const env of refusing) {
+				const bridge = await useBridge(env);
+				const { client } = await bridge.pairedClient();
+				const sid = (await client.request("session.new", {})).sessionId;
+				const { turnId } = await client.request("session.prompt", { sessionId: sid, prompt: [{ type: "text", text: "noauth 보이냐" }] });
+				const end = (await client.waitFor(turnEnd(sid), 10_000)).p.update;
+				expect(end).toMatchObject({ stopReason: "error", undelivered: true, turnId });
+			}
+		}, 30_000);
 
 		test("stops as before in a session gjc ACP hosts itself: no terminal to point at", async () => {
 			const { client, sid } = await terminalTurn({ FAKE_SURFACE: "sdk" });

@@ -99,13 +99,12 @@ const PREFLIGHT_CANCELLED = "Prompt preflight was cancelled before execution";
  * "Timed out waiting for prior agent run to finish before prompting." and the phone gets "Prompt submission failed.".
  * The echo had come both times, and the session file never got the message.
  *
- * gjc also refuses a prompt at the door, before any of it is submitted (acp prompt admission, 0.22.3): the session's
- * model preset has no usable credentials (`authentication_failed`, seen 2026-12-04: a 900-character phone message was
- * lost to it) or another prompt is still being settled (`conflict`).
+ * gjc also refuses a prompt at the door, before any of it is submitted (acp prompt admission, 0.22.3), while another
+ * prompt is still being settled (`conflict`). A refusal for want of credentials is `#promptThroughHost`'s.
  */
-const REFUSED_CODES = new Set(["busy", "authentication_failed", "conflict"]);
+const REFUSED_CODES = new Set(["busy", "conflict"]);
 const SUBMISSION_FAILED = "Prompt submission failed";
-/** ACP's own auth_required error (-32000), as the phone showed it on 2026-12-04; told by its message when no data code comes. */
+/** ACP's own auth_required error (-32000), as the phone showed it on 2026-12-04 (a 900-character message was lost to it). */
 const AUTH_REQUIRED = "Authentication required";
 
 export interface BufferedUpdate {
@@ -401,10 +400,9 @@ export class SessionHub {
 		this.#options = { maxBufferedUpdates: 5000, maxBufferedBytes: MAX_BUFFERED_BYTES, stuckTurnCheckMs: STUCK_TURN_CHECK_MS, ...options };
 		this.#saved = new SavedSessionIndex(options.agentDir);
 		// The window gets the tmux server's environment; point gjc there at the agent dir the ACP side uses.
-		if (options.tmux) {
-			this.#tmux = new TmuxLauncher(options.tmux, tuiCommand(options.acp.command), { GJC_CODING_AGENT_DIR: options.agentDir });
-			this.#sdkCli = new SdkCli({ command: tuiCommand(options.acp.command), agentDir: options.agentDir });
-		}
+		if (options.tmux) this.#tmux = new TmuxLauncher(options.tmux, tuiCommand(options.acp.command), { GJC_CODING_AGENT_DIR: options.agentDir });
+		// Also without tmux: a prompt gjc ACP refuses for a session a terminal hosts goes to that host (`#promptThroughHost`).
+		this.#sdkCli = new SdkCli({ command: tuiCommand(options.acp.command), agentDir: options.agentDir });
 	}
 
 	// ── clients ──────────────────────────────────────────────────────────────
@@ -1529,6 +1527,7 @@ export class SessionHub {
 				if (message.includes(STALE_ATTACHMENT)) state.loaded = false;
 				// A stop, not a failure; `undelivered` tells the phone that sent it to put the message back in its composer.
 				if (message.includes(PREFLIGHT_CANCELLED)) this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "cancelled", undelivered: true });
+				else if (authRefused(error, message)) void this.#promptThroughHost(state, turn, params.prompt, message);
 				// Refused before it ran: the phone that sent it takes the message back instead of losing it behind the error.
 				else if (neverRan(error, message, state.turnOutput === true))
 					this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "error", error: message, undelivered: true });
@@ -1544,6 +1543,40 @@ export class SessionHub {
 		);
 		state.turn = turn;
 		return { accepted: true, turnId };
+	}
+
+	/**
+	 * Hands a prompt gjc ACP refused as unauthenticated to the terminal that hosts the session. Seen 2026-12-04 on gjc
+	 * 0.22.3: a TUI session answering on its model all night was refused every phone prompt, because the ACP side
+	 * found its model preset without usable credentials ("Authentication required: Model preset ... has no usable
+	 * provider credentials."). The host itself takes the prompt through gjc's session CLI (`turn.prompt`, measured:
+	 * accepted in 1.1s, the answer streamed to the ACP attachment) and runs it as a turn of its own, which no ACP
+	 * prompt waits for: the message is shown as said and the phone's turn ends, the host's work showing as a terminal
+	 * turn does. Text only (photos need the staged upload); anything else, a session gjc ACP hosts itself, or a host
+	 * that refuses too gives the message back.
+	 */
+	async #promptThroughHost(state: SessionState, turn: Promise<void> | undefined, prompt: unknown[], refusal: string): Promise<void> {
+		const giveBack = () => {
+			if (state.turn === turn) this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "error", error: refusal, undelivered: true });
+		};
+		const text = promptText(prompt);
+		const textOnly = prompt.every(block => (block as { type?: unknown } | null)?.type === "text");
+		if (!this.#sdkCli || !textOnly || !text) return giveBack();
+		try {
+			if (!(await this.#hostState(state))?.terminal) return giveBack();
+			await this.#sdkCli.control(state.sessionId, state.cwd, "turn.prompt", { text, clientRef: state.turnId });
+		} catch (error) {
+			this.#options.log?.(`handing a refused prompt of ${state.sessionId} to its host failed: ${error instanceof Error ? error.message : String(error)}`);
+			return giveBack();
+		}
+		if (state.turn !== turn) return;
+		// The host echoes nothing for a prompt its CLI brought (measured), so the message is shown from here.
+		this.#append(state, { sessionUpdate: "user_message_chunk", content: { type: "text", text } });
+		if (state.inTmux) {
+			state.phoneTurnCut = true;
+			this.#watchCutTurn(state);
+		}
+		this.#endTurn(state, { sessionUpdate: TURN_END, stopReason: "end_turn" });
 	}
 
 	#endTurn(state: SessionState, turnEnd: Record<string, unknown>): void {
@@ -2249,10 +2282,16 @@ function terminalSession(): AcpError {
  * Whether a failed `session/prompt` is one gjc never ran: refused as busy, or a failed submission with nothing from the
  * agent since the prompt went in (a turn that died midway has said or done something by then).
  */
+/** gjc ACP's refusal of a prompt for want of credentials (`authentication_failed`, or ACP's -32000 told by its message). */
+function authRefused(error: unknown, message: string): boolean {
+	const code = error instanceof AcpError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
+	return code === "authentication_failed" || message.startsWith(AUTH_REQUIRED);
+}
+
 function neverRan(error: unknown, message: string, turnOutput: boolean): boolean {
 	const code = error instanceof AcpError ? (error.data as { code?: unknown } | undefined)?.code : undefined;
 	if (typeof code === "string" && REFUSED_CODES.has(code)) return true;
-	return !turnOutput && (message.includes(SUBMISSION_FAILED) || message.includes(AUTH_REQUIRED));
+	return !turnOutput && message.includes(SUBMISSION_FAILED);
 }
 
 function isActive(state: SessionState): boolean {
